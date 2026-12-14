@@ -1,0 +1,7 @@
+numpy>=1.24
+opencv-python>=4.8
+pymupdf>=1.23        # PDF reader (Documents menu)
+# optional: global keyboard hook (remote.source = "pynput") and real OS mouse control
+# pynput>=1.7
+# optional: hand landmarks (detection method "mediapipe", index fingertip = landmark 8)
+# mediapipe

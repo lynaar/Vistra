@@ -1,0 +1,64 @@
+{
+  "title": "Introduction to Image Processing",
+  "chapters": [
+    {
+      "title": "Digital images",
+      "pages": [
+        {
+          "title": "What is a digital image?",
+          "text": "A digital image is a 2-D array of numbers called pixels.\n- A grey-level image stores one value per pixel, usually between 0 (black) and 255 (white).\n- The position of a pixel is given by its row y and column x, origin at the top-left corner.\n- Resolution = number of columns x number of rows (e.g. 640 x 480).",
+          "image": "lesson/pixels.png"
+        },
+        {
+          "title": "Colour channels",
+          "text": "A colour image stores three values per pixel.\n- OpenCV uses the order B, G, R (blue, green, red).\n- Each channel is itself a grey-level image.\n- In NumPy a colour image is an array of shape (rows, cols, 3).",
+          "image": "lesson/channels.png"
+        },
+        {
+          "title": "The HSV colour space",
+          "text": "HSV separates colour from brightness.\n- H (hue) = the colour itself, an angle on the colour wheel.\n- S (saturation) = purity of the colour, V (value) = brightness.\n- A coloured marker keeps almost the same hue when the lighting changes: this is why we segment it in HSV.",
+          "image": "lesson/hue_wheel.png"
+        }
+      ]
+    },
+    {
+      "title": "Segmentation",
+      "pages": [
+        {
+          "title": "Thresholding",
+          "text": "Segmentation separates the object from the background.\n- Each pixel is kept if its H, S and V values are inside chosen intervals.\n- The result is a binary mask: 1 = object, 0 = background.\n- Exercise: circle the marker on the left image with the pen.",
+          "image": "lesson/threshold.png"
+        },
+        {
+          "title": "Morphological filtering",
+          "text": "Masks are noisy: isolated pixels and small holes.\n- Erosion removes pixels near the border of objects, dilation adds them.\n- Opening (erosion then dilation) removes small specks.\n- Closing (dilation then erosion) fills small holes.",
+          "image": "lesson/morphology.png"
+        },
+        {
+          "title": "Connected components",
+          "text": "Pixels of the mask are grouped into connected regions (blobs).\n- For each blob we compute its area, centroid and bounding box.\n- The pointer is the centroid of the largest blob.\n- Too small or too large blobs are rejected as noise.",
+          "image": "lesson/components.png"
+        }
+      ]
+    },
+    {
+      "title": "Geometry",
+      "pages": [
+        {
+          "title": "Board coordinate system",
+          "text": "The world frame is attached to the upper-left corner of the board.\n- X goes to the right, Y goes down, units in millimetres.\n- The projected interface covers exactly this rectangle.\n- So a board position directly gives a position on the screen.",
+          "image": "lesson/board_frame.png"
+        },
+        {
+          "title": "Homography",
+          "text": "A plane seen by a camera is deformed by perspective.\n- The mapping between the image and the board plane is a 3x3 matrix H.\n- It is estimated from 4 corner correspondences (DLT + SVD).\n- Then every detected pixel (x, y) is converted to board coordinates (X, Y).",
+          "image": "lesson/homography.png"
+        },
+        {
+          "title": "Exercise",
+          "text": "Use the pen to answer on the board.\n- 1. Draw the four corners used for the calibration.\n- 2. Draw the X and Y axes of the board frame.\n- 3. Why do we need at least 4 points to estimate H?\n(H has 9 entries but is defined up to a scale factor: 8 unknowns, each point gives 2 equations.)"
+        }
+      ]
+    }
+  ]
+}

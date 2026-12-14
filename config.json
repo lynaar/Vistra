@@ -1,0 +1,125 @@
+{
+  "camera": {
+    "index": 0,
+    "width": 640,
+    "height": 480,
+    "backend": "auto",
+    "flip_horizontal": false,
+    "fps": 30,
+    "exposure": null
+  },
+  "display": {
+    "width": 1280,
+    "height": 720,
+    "fullscreen": true,
+    "window_x": 0,
+    "window_y": 0,
+    "brightness": 1.0
+  },
+  "board": {
+    "width_mm": 1600.0,
+    "height_mm": 900.0
+  },
+  "detection": {
+    "method": "color",
+    "downscale": 2,
+    "hsv_ranges": [
+      [
+        [
+          40,
+          90,
+          70
+        ],
+        [
+          85,
+          255,
+          255
+        ]
+      ]
+    ],
+    "ycrcb_range": [
+      [
+        0,
+        135,
+        85
+      ],
+      [
+        255,
+        180,
+        135
+      ]
+    ],
+    "open_size": 3,
+    "close_size": 5,
+    "min_area": 15,
+    "max_area": 100000,
+    "roi_margin": 120,
+    "confirm_frames": 2,
+    "lost_frames": 10,
+    "fingertip": "centroid",
+    "mediapipe_model": "models/hand_landmarker.task"
+  },
+  "filter": {
+    "type": "kalman",
+    "kalman_q": 4000.0,
+    "kalman_r": 15.0,
+    "deadzone_px": 12.0,
+    "min_cutoff": 1.5,
+    "beta": 0.06,
+    "d_cutoff": 1.0
+  },
+  "remote": {
+    "left_click_keys": [
+      2228224,
+      16777239,
+      65366,
+      63277,
+      2555904,
+      16777236,
+      65363,
+      63235
+    ],
+    "right_click_keys": [
+      2162688,
+      16777238,
+      65365,
+      63276,
+      2424832,
+      16777234,
+      65361,
+      63234
+    ],
+    "source": "opencv"
+  },
+  "interaction": {
+    "threaded_detection": true,
+    "dwell_click": false,
+    "dwell_time": 1.3,
+    "operator_window": true
+  },
+  "os_mouse": {
+    "mode": "auto"
+  },
+  "paths": {
+    "calibration": "calibration.json",
+    "images": "assets/images",
+    "lesson": "assets/lesson.json",
+    "drawings": "drawings",
+    "documents": "assets/documents"
+  },
+  "projector": {
+    "grid_x": [
+      0.1,
+      0.37,
+      0.63,
+      0.9
+    ],
+    "grid_y": [
+      0.12,
+      0.5,
+      0.88
+    ],
+    "dot_radius": 14,
+    "settle_s": 1.3
+  }
+}
