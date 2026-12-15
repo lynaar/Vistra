@@ -29,7 +29,7 @@ from .filters import Pointer2D
 from .imgproc import upsample_nearest
 from .projector import ProjectorMapping
 from . import filepicker
-from .os_mouse import OSMouse
+from .os_mouse import MouseHook, OSMouse
 from .remote import (GlobalKeyListener, PollKeyListener, RemoteMapper,
                      codes_to_vks, key_name)
 
@@ -107,12 +107,18 @@ class App:
         self.native_dialog = False     # a Windows file dialog is open
         self._dialog_q = queue.Queue()
         self._fg_ours, self._fg_t = True, 0.0
+        self.mouse_hook = None
         if not headless:
             try:
                 self.os_mouse = OSMouse([MAIN_WIN, OP_WIN], self.W, self.H,
                                         d["window_x"], d["window_y"], self.projmap)
             except Exception as e:
                 self.log("os mouse unavailable: %s" % e)
+            if self.os_mouse is not None and self.os_mode != "off":
+                try:
+                    self.mouse_hook = MouseHook()
+                except Exception as e:           # not Windows: no hook
+                    self.log("mouse hook unavailable: %s" % e)
             if cfg["remote"].get("source") == "pynput" or (self.os_mouse and self.os_mode != "off"):
                 self._start_global_keys()
 
@@ -224,6 +230,17 @@ class App:
         if getattr(self.screen, "raw_projector", False):
             self.events.append(("projmouse", event, x, y, flags))
             return
+        is_click = event in (cv2.EVENT_LBUTTONDOWN, cv2.EVENT_RBUTTONDOWN)
+        kind = "left" if event == cv2.EVENT_LBUTTONDOWN else "right"
+        # No remote: with the camera pointer, a mouse button acts like the
+        # remote buttons: the click happens AT THE POINTER, wherever the
+        # physical mouse is. When the hand is not tracked, the mouse clicks
+        # at its own position (operator navigation).
+        if (is_click and self.cfg["interaction"].get("mouse_click_at_pointer", True)
+                and self.camera is not None and not self.mouse_pointer
+                and self.pointer.tracked and self.pointer.pos is not None):
+            self.events.append(("click", kind, "mouse"))
+            return
         if self.projmap.active:
             p = self.projmap.proj_to_ui(x, y)
             self.mouse_pos = None if p is None else (int(p[0]), int(p[1]))
@@ -232,15 +249,8 @@ class App:
             x, y = self.mouse_pos
         else:
             self.mouse_pos = (x, y)
-        if self.os_mode == "always":
-            return            # the real cursor follows the pointer: no operator clicks
-        # mouse clicks act at the MOUSE position (operator navigation on the
-        # laptop, e.g. before the marker is learned); the remote acts at the
-        # tracked pointer position
-        if event == cv2.EVENT_LBUTTONDOWN:
-            self.events.append(("mouseclick", "left", x, y))
-        elif event == cv2.EVENT_RBUTTONDOWN:
-            self.events.append(("mouseclick", "right", x, y))
+        if is_click:
+            self.events.append(("mouseclick", kind, x, y))
 
     def _on_mouse_operator(self, event, x, y, flags, param):
         if event == cv2.EVENT_LBUTTONDOWN:
@@ -276,13 +286,24 @@ class App:
         self.os_move = move
         if self.global_keys is not None:
             self.global_keys.suppress_active = ext
+        if self.mouse_hook is not None:
+            # physical mouse = remote: only while the hand is tracked
+            self.mouse_hook.beat()
+            self.mouse_hook.active = bool(ext and self.pointer.visible and not self.mouse_pointer
+                                          and self.cfg["interaction"].get("mouse_click_at_pointer", True))
 
     def _drive_os_mouse(self):
         if (not self.os_move or self.mouse_pointer or self.camera is None
                 or not self.pointer.visible):
             return
+        # the real cursor ignores tiny moves (extra anti-jitter for Windows)
+        px, py = self.pointer.x, self.pointer.y
+        last = getattr(self, "_os_last", None)
+        if last is not None and (px - last[0]) ** 2 + (py - last[1]) ** 2 < self.cfg["os_mouse"].get("min_move_px", 6) ** 2:
+            return
+        self._os_last = (px, py)
         try:
-            self.os_mouse.move(self.pointer.x, self.pointer.y)
+            self.os_mouse.move(px, py)
         except Exception as e:
             self.os_move = False
             self.log("os mouse error: %s" % e)
@@ -714,6 +735,9 @@ class App:
         self._update_os_control(t)
         self.update_pointer(t)
         self._drive_os_mouse()
+        if self.mouse_hook is not None:
+            for kind in self.mouse_hook.poll():
+                self.events.append(("click", kind, "mouse"))
         self._poll_dialog()
         t1 = time.perf_counter()
         events, self.events = self.events, []

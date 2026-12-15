@@ -121,3 +121,82 @@ class OSMouse:
         else:
             ctl, Button = self._pn
             ctl.click(Button.left if kind == "left" else Button.right, 1)
+
+
+class MouseHook:
+    """Windows only (ctypes, no package). While `active`, the PHYSICAL mouse
+    no longer moves the cursor and its buttons no longer click where the
+    mouse is: the cursor belongs to the camera pointer, and each physical
+    left / right button press is turned into a 'left' / 'right' event that
+    the application replays as a click AT THE POINTER (the mouse is used
+    like the presentation remote).
+
+    Safety: the hook only blocks the mouse while the main loop keeps calling
+    beat() (a frozen application never locks your mouse), and `active` is
+    only True while the hand is tracked."""
+
+    def __init__(self):
+        if not IS_WIN:
+            raise RuntimeError("mouse hook is Windows only")
+        import queue
+        import threading
+        self.q = queue.Queue()
+        self.active = False
+        self.beat_t = 0.0
+        self._ready = threading.Event()
+        self._ok = False
+        threading.Thread(target=self._run, daemon=True).start()
+        self._ready.wait(2.0)
+        if not self._ok:
+            raise RuntimeError("cannot install the mouse hook")
+
+    def beat(self):
+        self.beat_t = time.perf_counter()
+
+    def poll(self):
+        out = []
+        while not self.q.empty():
+            out.append(self.q.get_nowait())
+        return out
+
+    def _run(self):
+        u32, k32 = ctypes.windll.user32, ctypes.windll.kernel32
+        LRESULT = ctypes.c_ssize_t
+        HOOKPROC = ctypes.WINFUNCTYPE(LRESULT, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
+
+        class MSLLHOOKSTRUCT(ctypes.Structure):
+            _fields_ = [("pt", wintypes.POINT), ("mouseData", wintypes.DWORD),
+                        ("flags", wintypes.DWORD), ("time", wintypes.DWORD),
+                        ("dwExtraInfo", ctypes.c_size_t)]
+
+        u32.CallNextHookEx.argtypes = [wintypes.HHOOK, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM]
+        u32.CallNextHookEx.restype = LRESULT
+        u32.SetWindowsHookExW.argtypes = [ctypes.c_int, HOOKPROC, wintypes.HINSTANCE, wintypes.DWORD]
+        u32.SetWindowsHookExW.restype = wintypes.HHOOK
+        k32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
+        k32.GetModuleHandleW.restype = wintypes.HMODULE
+
+        def proc(n, wp, lp):
+            if (n >= 0 and self.active and time.perf_counter() - self.beat_t < 0.5):
+                info = ctypes.cast(lp, ctypes.POINTER(MSLLHOOKSTRUCT)).contents
+                if not (info.flags & 0x01):                 # not injected: a real mouse event
+                    if wp == 0x0201:                        # left button down
+                        self.q.put("left")
+                        return 1
+                    if wp == 0x0204:                        # right button down
+                        self.q.put("right")
+                        return 1
+                    if wp in (0x0202, 0x0205, 0x0200):      # button up, mouse move: swallow
+                        return 1
+            return u32.CallNextHookEx(None, n, wp, lp)
+
+        self._proc = HOOKPROC(proc)                          # keep a reference
+        hook = u32.SetWindowsHookExW(14, self._proc, k32.GetModuleHandleW(None), 0)   # WH_MOUSE_LL
+        self._ok = bool(hook)
+        self._ready.set()
+        if not hook:
+            return
+        msg = wintypes.MSG()
+        while u32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            u32.TranslateMessage(ctypes.byref(msg))
+            u32.DispatchMessageW(ctypes.byref(msg))

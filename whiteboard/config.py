@@ -83,6 +83,8 @@ DEFAULTS = {
     },
     "interaction": {
         "threaded_detection": True,   # detection in a background thread (smooth cursor)
+        "mouse_click_at_pointer": True,  # no remote: the mouse buttons click AT THE
+                               # camera pointer (the physical mouse position is ignored)
         "dwell_click": False,  # hover on a button to click it
         "dwell_time": 1.3,
         "operator_window": True  # show the camera window on the laptop
@@ -94,7 +96,8 @@ DEFAULTS = {
         #              PowerPoint, browser...)  <- default
         #   "always" : the cursor always follows the pointer
         #   "off"    : never          (key 'o' cycles the three modes)
-        "mode": "auto"
+        "mode": "auto",
+        "min_move_px": 6      # the real cursor ignores moves smaller than this (anti-jitter)
     },
     "paths": {
         "calibration": "calibration.json",
